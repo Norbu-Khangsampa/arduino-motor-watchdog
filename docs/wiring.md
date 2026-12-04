@@ -25,19 +25,10 @@
 | GND | Breadboard − rail: S8050 emitter, pot outer leg, button, capacitor |
 | USB | Raspberry Pi USB port (power + serial at 9600 baud) |
 
-```
- Arduino 5 V ───────────────┬──────────────┐
-                            │              │
-                          Motor       Flyback diode
-                            │         (stripe to +)
-                            ├──────────────┘
-                            │
-                      S8050 collector
- D9 ──330Ω── base           │
-                      S8050 emitter
-                            │
- Arduino GND ───────────────┘
-```
+![Wiring schematic](diagrams/schematic.svg)
+
+Source: [`diagrams/schematic.py`](diagrams/schematic.py). Edit it and run
+`python docs/diagrams/schematic.py` to regenerate the SVG (needs `pip install schemdraw`).
 
 **Power note.** The motor runs from the Uno's 5 V pin, which is fed by the
 Pi's USB port. This keeps the build to one cable, but the motor's start-up and

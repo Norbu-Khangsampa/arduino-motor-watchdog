@@ -91,6 +91,8 @@ powered from the Uno 5 V pin, PWM 150. Data:
 | Host-observed (`host_ms`) | 2,050.2 ms | 1.1 ms | 2,048.6 ms | 2,053.6 ms | 20 |
 | Lockout held against a web restart | | | | | **20/20** |
 
+Std is the sample standard deviation over the 20 trials.
+
 **Reading the numbers.** The firmware cuts PWM 2 to 3 ms after the 2,000 ms
 watchdog limit, in every trial, which matches the expected one or two loop passes.
 The host-observed time is about 48 ms longer and just as steady: that gap is the

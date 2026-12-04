@@ -7,30 +7,15 @@ if the link to the Pi is lost.**
 
 | | |
 |---|---|
-| **Measured result** | Motor PWM cut **2,002.0 ± 0.2 ms** after the last heartbeat (20 trials, design value 2,000 ms); lockout held against a web restart in 20/20 trials. [Method and data](docs/stop_time_test.md) |
+| **Measured result** | Motor PWM cut **2,002.0 ± 0.2 ms** after the last heartbeat (mean ± SD, 20 trials, timed by the Uno's `millis()`; design value 2,000 ms); lockout held against a web restart in 20/20 trials. [Method and data](docs/stop_time_test.md) |
 | **Demo** | 90-second demo video: coming soon |
 | **Main setup** | `firmware/motor_fsm` + `src/serial_bridge.py` + `src/mqtt_dashboard.py` |
 
 ### System diagram
 
-```
- Browser dashboard         Raspberry Pi 5 (gateway, Python)    Arduino Uno R3 (edge, C)
-┌──────────────────┐      ┌──────────────────────────────┐            ┌──────────────────────┐
-│ on/off + slider  │ HTTP │ mqtt_dashboard.py (Flask)    │            │ 4-state machine:     │
-│ polls /telemetry │◄────►│   │ motor/cmd    ▲ telemetry │            │ Off / Knob /         │
-│ every 200 ms;    │      │   ▼              │           │            │ Web Override / Fault │
-│ each poll → <H>  │      │ Mosquitto MQTT broker        │            │                      │
-└──────────────────┘      │   │ motor/cmd    ▲ telemetry │            │ 2 s heartbeat        │
-                          │   ▼              │           │ USB serial │ watchdog → lockout   │
-                          │ serial_bridge.py             │◄──────────►│ fault → button reset │
-                          └──────────────────────────────┘ 9600 baud  └──────────────────────┘
-                                                                                  │ D9 PWM
-                                                                                  ▼
-                                                                 S8050 NPN (330 Ω base) → DC motor
-                                                                 1N4007 flyback · button D2 · knob A0
+![System diagram: browser, Flask app, Mosquitto broker and serial bridge on the Pi 5; firmware, inputs and motor driver on the Uno](docs/diagrams/system.svg)
 
- Down: <1,speed> · <0> · <H>       Up: <state,speed,pot> every 200 ms
-```
+Source: [`docs/diagrams/system.dot`](docs/diagrams/system.dot) (Graphviz).
 
 The safety logic lives at the edge: if the heartbeat stops for 2,000 ms
 (closed tab, stopped dashboard or bridge), the firmware stops the motor and
@@ -77,8 +62,13 @@ arduno_project1/
 ├── tools/
 │   ├── serial_monitor.py    raw serial smoke test
 │   └── gpio_button_test.py  Pi LED/button wiring check
+├── tests/
+│   └── stop_time_test.py    watchdog stop-time and lockout test
+├── results/                 stop-time test data (CSV)
 ├── docs/
-│   └── wiring.md            schematic, pin tables and serial protocol
+│   ├── wiring.md            schematic, pin tables and serial protocol
+│   ├── stop_time_test.md    test method and results
+│   └── diagrams/            schematic.py, system.dot and their SVGs
 └── requirements.txt
 ```
 
@@ -90,6 +80,10 @@ arduno_project1/
 - 1N4007 flyback diode and a 10 µF decoupling capacitor
 - 10 kΩ potentiometer and a momentary push button
 - Raspberry Pi 5
+
+![Wiring schematic](docs/diagrams/schematic.svg)
+
+Source: [`docs/diagrams/schematic.py`](docs/diagrams/schematic.py) (schemdraw).
 
 | Arduino pin | Connects to |
 |-------------|-------------|

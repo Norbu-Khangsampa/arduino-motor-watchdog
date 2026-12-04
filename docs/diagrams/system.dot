@@ -1,0 +1,42 @@
+// System overview for arduno_project1 (motor_fsm setup).
+// Edit, then regenerate:
+//   dot -Tsvg docs/diagrams/system.dot -o docs/diagrams/system.svg
+//   dot -Tpng -Gdpi=200 docs/diagrams/system.dot -o docs/diagrams/system.png
+
+digraph system {
+  graph [fontname="Helvetica", fontsize=11, nodesep=0.6, ranksep=0.7,
+         labelloc=b, labeljust=r,
+         label="arduno_project1: system overview   |   Rev A   |   2026-12-03   |   Tenzin Norbu Gurung"];
+  node  [fontname="Helvetica", fontsize=11, shape=box, margin="0.15,0.08"];
+  edge  [fontname="Courier", fontsize=10];
+
+  browser [label="Browser\n(dashboard page, any device on the LAN)"];
+
+  subgraph cluster_pi {
+    label="Raspberry Pi 5"; labeljust=c; labelloc=t; fontsize=12;
+    { rank=same; flask; broker; bridge; }
+    flask  [label="Flask app\nsrc/mqtt_dashboard.py\n0.0.0.0:5000"];
+    broker [label="Mosquitto\nlocalhost:1883"];
+    bridge [label="Serial bridge\nsrc/serial_bridge.py"];
+  }
+
+  subgraph cluster_uno {
+    label="Arduino Uno R3 + breadboard"; labeljust=l; labelloc=t; fontsize=12;
+    { rank=same; inputs; fw; driver; }
+    inputs [label="SW1 button (D2)\nR2 pot (A0)"];
+    fw     [label="firmware/motor_fsm\nOFF | KNOB | WEB | LOCKOUT"];
+    driver [label="R1, Q1 S8050, D1\nM1 DC motor (+5V)"];
+  }
+
+  watchdog [shape=note, fontsize=10, label="Watchdog, armed in WEB only:\nno packet for > 2000 ms -> PWM = 0, state LOCKOUT\nheartbeat every 200 ms, so ~10 missed polls to trip\nLOCKOUT clears on SW1 only (web commands ignored)"];
+
+  browser -> flask  [label=" GET /telemetry every 200 ms\l POST /cmd?state=&speed=\l", dir=both, arrowtail=normal];
+  flask   -> broker [label="motor/cmd\n<1,speed> <0> <H>"];
+  broker  -> bridge [label="motor/cmd"];
+  broker  -> bridge [label="motor/telemetry\n<state,speed,pot>", dir=back];
+  flask   -> broker [label="motor/telemetry", dir=back];
+  bridge  -> fw     [label=" USB serial\l /dev/ttyACM0, 9600 baud\l", dir=both, arrowtail=normal];
+  inputs  -> fw     [label="D2, A0"];
+  fw      -> driver [label="PWM (D9)"];
+  fw      -> watchdog [style=dashed, arrowhead=none];
+}
