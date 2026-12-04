@@ -59,7 +59,7 @@ try:
                 print(f"RX: {line}")
 
         if not command_sent and time.time() - start_time > 3.0:
-            print(f"\n>>> SENDING COMMAND: {args.command} <<<\n")
+            print(f"\nsending {args.command}\n")
             ser.write(args.command.encode("utf-8") + b"\n")
             ser.flush()
             command_sent = True

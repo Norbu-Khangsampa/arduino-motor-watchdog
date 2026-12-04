@@ -7,18 +7,15 @@ led = LED(22)  # same wiring as src/iot_node.py
 button = Button(17)
 
 def button_pressed():
-    print("Sensor Triggered: LED ON")
+    print("button pressed, LED on")
     led.on()
 
 def button_released():
-    print("Sensor Cleared: LED OFF")
+    print("button released, LED off")
     led.off()
 
-# Link the physical events to the Python functions
 button.when_pressed = button_pressed
 button.when_released = button_released
 
-print("Hardware test running. Press the physical button... (Press Ctrl+C to exit)")
-
-# Keep the script running to listen for events
+print("Press the button on GPIO 17 (Ctrl+C to quit)")
 pause()

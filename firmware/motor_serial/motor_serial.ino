@@ -5,11 +5,11 @@
 
 unsigned long lastHeartbeatTime = 0;
 unsigned long lastTelemetryTime = 0;
-const unsigned long TELEMETRY_INTERVAL_MS = 200; // Report 5 times per second
+const unsigned long TELEMETRY_INTERVAL_MS = 200;
 
 const int BUTTON_PIN = 2;
 const int POT_PIN    = A0;
-const int MOTOR_PIN  = 9;   // PWM pin
+const int MOTOR_PIN  = 9;   // PWM
 
 bool motorOn = false;
 bool lastReading = HIGH;
@@ -17,15 +17,15 @@ bool buttonState = HIGH;
 unsigned long lastChange = 0;
 const unsigned long DEBOUNCE_MS = 30;
 
-char rxBuffer[16];          // Scratchpad array to hold incoming characters
-int rxIndex = 0;            // Current slot in the array
-bool isRecording = false;   // Are we currently inside '<' and '>'?
+char rxBuffer[16];
+int rxIndex = 0;
+bool isRecording = false;   // true between '<' and '>'
 
-int currentSpeed = 0;       // Stores the active PWM speed (0-255)
-int lockedPotBaseline = 0;  // Averaged knob baseline when Web takes control
-bool webOverride = false;   // true = Web Slider controls speed; false = Physical Knob controls speed
+int currentSpeed = 0;       // PWM 0-255
+int lockedPotBaseline = 0;  // knob reading when the web took over
+bool webOverride = false;   // true = web slider sets the speed, false = knob
 
-// Helper function: averages 8 quick ADC readings to cancel out DC motor brush noise!
+// average 8 reads, the reading jumps around while the motor is running
 int readSmoothedPot() {
   long sum = 0;
   for (int i = 0; i < 8; i++) {
@@ -45,7 +45,7 @@ void setup() {
 }
 
 void loop() {
-  // --- 1. PHYSICAL BUTTON CHECK (Non-Blocking Debounce) ---
+  // button, same debounce idea as the Arduino Debounce example
   bool reading = digitalRead(BUTTON_PIN);
   if (reading != lastReading) {
     lastChange = millis();
@@ -54,13 +54,13 @@ void loop() {
   if ((millis() - lastChange) > DEBOUNCE_MS && reading != buttonState) {
     buttonState = reading;
     if (buttonState == LOW) {
-      motorOn = !motorOn;   // Toggle on each press
+      motorOn = !motorOn;
       webOverride = false;  // a physical press always takes control back from the web
     }
   }
   lastReading = reading;
 
-  // --- 2. NON-BLOCKING SERIAL FRAMING (<state,speed>) ---
+  // serial from the Pi, packets look like <1,150>
   while (Serial.available() > 0) {
     char c = Serial.read();
 
@@ -75,7 +75,7 @@ void loop() {
 
       if (rxBuffer[0] == '1') {
         motorOn = true;
-        webOverride = true; // arm the watchdog whenever the Web turns the motor ON
+        webOverride = true; // web turned it on, so the watchdog is armed
       } else if (rxBuffer[0] == '0') {
         motorOn = false;
       } else if (rxBuffer[0] == 'X') {
@@ -84,13 +84,13 @@ void loop() {
         webOverride = false;
       }
 
-      // If command includes a speed (e.g. <1,120>), lock into WEB OVERRIDE mode!
+      // packet has a speed, e.g. <1,120>
       if (rxBuffer[1] == ',') {
         currentSpeed = atoi(&rxBuffer[2]); 
         currentSpeed = constrain(currentSpeed, 0, 255);
-        webOverride = true; // Web slider is now locked in charge!
+        webOverride = true;
 
-        // Apply new motor speed first, then record the smoothed knob baseline
+        // set the new speed first, then save where the knob is
         if (motorOn) {
           analogWrite(MOTOR_PIN, currentSpeed);
         }
@@ -105,18 +105,18 @@ void loop() {
     }
   }
 
-  // --- 3. POTENTIOMETER CHECK (Smoothed + Web Lockout Protection) ---
+  // knob
   int potValue = readSmoothedPot();
 
   if (webOverride) {
-    // While locked to Web Slider, ignore motor noise! Only unlock if user turns knob by > 75 counts
+    // only a real turn (> 75 counts) takes control back from the web, motor noise is smaller than that
     if (abs(potValue - lockedPotBaseline) > 75) {
-      webOverride = false; // Hand control back to the physical knob!
+      webOverride = false;
       lockedPotBaseline = potValue;
     }
   }
 
-  // If physical knob is in charge, track it smoothly (deadband of 12 to stop 1-count flicker)
+  // knob in charge: follow it, 12 count deadband so the speed doesn't flicker
   if (!webOverride) {
     if (abs(potValue - lockedPotBaseline) > 12) {
       currentSpeed = map(potValue, 0, 1023, 0, 255);
@@ -124,14 +124,14 @@ void loop() {
     }
   }
 
-  // --- 4. DRIVE MOTOR OUTPUT ---
+  // motor output
   if (motorOn) {
     analogWrite(MOTOR_PIN, currentSpeed);
   } else {
     analogWrite(MOTOR_PIN, 0);
   }
 
-  // --- 5. NON-BLOCKING TELEMETRY HEARTBEAT (Every 200 ms) ---
+  // telemetry every 200 ms
   if (millis() - lastTelemetryTime >= TELEMETRY_INTERVAL_MS) {
     lastTelemetryTime = millis();
 
@@ -143,8 +143,7 @@ void loop() {
     Serial.print(potValue);
     Serial.println(">");
   }
-  // --- LAYER 4: COMMUNICATION WATCHDOG (2-Second Dead Man's Switch) ---
-  // If Web Override is active and no <H> heartbeat arrives for 2000 ms, shut motor OFF!
+  // watchdog: in web mode, if nothing arrives from the Pi for 2 s, turn the motor off
   if (webOverride && motorOn && (millis() - lastHeartbeatTime > 2000)) {
     motorOn = false;
     webOverride = false;

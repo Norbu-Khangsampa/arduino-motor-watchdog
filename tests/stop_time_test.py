@@ -8,7 +8,7 @@ Each trial:
   1. Put the Uno in web override (<1,SPEED>) and send <H> heartbeats every
      200 ms for 3 s, like the dashboard does.
   2. Stop sending. Wait for the firmware's "#STOP,<ms>" line, which it prints
-     the moment it sets PWM to 0 after the 2,000 ms watchdog trips.
+     the moment it sets PWM to 0 after the 2000 ms watchdog trips.
   3. Try to restart the motor from the "web" (<1,SPEED>). The firmware must
      ignore it and stay in state 3 (fault lockout) for the whole 1 s check.
      Do not press the button until the script asks: a press during the check
@@ -18,7 +18,8 @@ Each trial:
 Two times are recorded per trial:
   fw_ms   - measured by the Arduino: last packet received -> PWM set to 0
   host_ms - measured on the Pi: last heartbeat written -> #STOP line read
-            (includes USB and Python timing, so it runs a few ms longer)
+            (includes the time on the serial line and this script's 50 ms
+            read timeout, so it comes out about 48 ms longer)
 
 Stop serial_bridge.py first: only one program can talk to the Uno.
 

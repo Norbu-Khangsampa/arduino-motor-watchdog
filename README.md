@@ -1,174 +1,139 @@
 # Arduino Motor Control
 
-**A DC motor you can start, stop and speed-control from a physical button and
-knob or from a phone or laptop, with an Arduino Uno running the motor, a
-Raspberry Pi 5 as the gateway, and a firmware fail-safe that stops the motor
-if the link to the Pi is lost.**
+I built this to learn how to control a motor from a web page without it
+running away when the connection drops. An Arduino Uno drives a small DC motor
+through a transistor, and I can control it with a button and a knob on the
+breadboard or from a phone or laptop through a Raspberry Pi 5. If the Uno stops
+hearing from the Pi for 2 seconds while the web is in control, it turns the
+motor off and stays locked out until someone presses the button.
 
-| | |
-|---|---|
-| **Measured result** | Motor PWM cut **2,002.0 ± 0.2 ms** after the last heartbeat (mean ± SD, 20 trials, timed by the Uno's `millis()`; design value 2,000 ms); lockout held against a web restart in 20/20 trials. [Method and data](docs/stop_time_test.md) |
-| **Demo** | [Watch the 1:34 demo video](https://norbu-khangsampa.github.io/my_portfolio/#motor-testbed) (button and knob, web control over MQTT, watchdog lockout) |
-| **Main setup** | `firmware/motor_fsm` + `src/serial_bridge.py` + `src/mqtt_dashboard.py` |
+[![Bench setup: Uno, breadboard, DC motor and Raspberry Pi 5. Click to watch the demo.](docs/media/demo-thumb.jpg)](https://norbu-khangsampa.github.io/my_portfolio/#motor-testbed)
 
-[![Bench setup: Uno, breadboard driver, DC motor and Raspberry Pi 5. Click to watch the demo.](docs/media/demo-thumb.jpg)](https://norbu-khangsampa.github.io/my_portfolio/#motor-testbed)
+Demo video (1:34): click the photo, it opens on my portfolio page.
 
-*Click the photo to watch the demo (opens the video on my portfolio page).*
+Result: in 20 trials the Uno cut the motor PWM 2002 ms after the last packet
+(2003 ms once), against a 2000 ms limit, and ignored a web restart during
+lockout every time. Method and data: [docs/stop_time_test.md](docs/stop_time_test.md)
 
-### System diagram
+## How it works
 
-![System diagram: browser, Flask app, Mosquitto broker and serial bridge on the Pi 5; firmware, inputs and motor driver on the Uno](docs/diagrams/system.svg)
+![System diagram](docs/diagrams/system.svg)
 
-Source: [`docs/diagrams/system.dot`](docs/diagrams/system.dot) (Graphviz).
+(made with Graphviz, source in [docs/diagrams/system.dot](docs/diagrams/system.dot))
 
-The safety logic lives at the edge: if the heartbeat stops for 2,000 ms
-(closed tab, stopped dashboard or bridge), the firmware stops the motor and
-locks out until the physical button is pressed. Full wiring is in
-[`docs/wiring.md`](docs/wiring.md).
+The dashboard runs in the browser and talks to a Flask app on the Pi. The Flask
+app and the serial bridge pass messages through a Mosquitto MQTT broker, and
+the bridge talks to the Uno over USB serial. While the web is in control, the Uno
+watches for the heartbeat that every dashboard poll (every 200 ms) sends. It
+times this itself, so the motor still stops if the browser, Flask, the broker
+or the bridge dies.
 
-### Status / Planned
+The firmware is a state machine with 4 states: 0 off, 1 knob control, 2 web
+control, 3 lockout. The watchdog is only armed in state 2. In knob mode the
+motor keeps running if the Pi goes down, on purpose, since someone is at the
+bench.
 
-**Built**
-- 4-state firmware with the 2 s communication watchdog and fault lockout (`firmware/motor_fsm`)
-- MQTT gateway: serial bridge and Flask dashboard, including a "simulate Wi-Fi drop" button that pauses the heartbeat to test the watchdog
-- Earlier direct-serial version with a Web Worker heartbeat (`firmware/motor_serial` + `src/pi_motor_server.py`)
+## Two versions
 
-- Stop-time test: 20 trials, script in `tests/`, data in `results/` ([write-up](docs/stop_time_test.md))
+I built this in two steps, and both are still in the repo:
 
-- Demo video and bench photo (above)
+- `firmware/motor_serial` + `src/pi_motor_server.py`: first version. Flask talks
+  to the Uno directly over serial, and the motor just stops about 2 s after the
+  page closes. No lockout.
+- `firmware/motor_fsm` + `src/serial_bridge.py` + `src/mqtt_dashboard.py`: what's
+  in the video. I rewrote the firmware as a proper state machine because the
+  if/else version kept growing, and moved the Pi side to MQTT. Added the lockout
+  and the "simulate Wi-Fi drop" button to test it.
 
-**Planned (not built)**
-- Closed-loop speed control with an encoder motor and a PI loop
+`src/iot_node.py` and `tools/gpio_button_test.py` are separate small tests I did
+with an LED and a button on the Pi's own GPIO pins.
 
-## Two setups
+## Problems I ran into
 
-| Firmware | Pi side | Description |
-|----------|---------|-------------|
-| `firmware/motor_serial` | `src/pi_motor_server.py` | Flask dashboard talking to the Arduino directly over USB serial. The browser sends heartbeats, and the motor stops about 2 s after the page closes. |
-| `firmware/motor_fsm` | `src/serial_bridge.py` + `src/mqtt_dashboard.py` | Explicit 4-state machine (Off / Knob / Web Override / Fault Lockout). Commands and telemetry go through a Mosquitto MQTT broker. If heartbeats are lost the motor locks out until the physical button is pressed. |
+- The knob and the web slider fought each other. Motor noise made the pot
+  reading jump, so the firmware thought the knob moved and took control back
+  from the web. I average 8 readings, the knob only takes back control after a
+  turn of more than 75 counts (out of 1023), and in knob mode it ignores changes
+  of 12 or less so the speed doesn't flicker.
+- The motor stopped by itself when the dashboard tab was in the background.
+  Browsers slow down timers in tabs you aren't looking at, so the heartbeat got
+  too slow. In the direct-serial version I moved the heartbeat into a Web Worker,
+  which keeps its timing. The MQTT dashboard doesn't have this fix yet (see
+  below).
+- My first stop-time run said the lockout only held 11/20 times. It turned out
+  I was pressing the button too early, so I changed the test script to record
+  every state and tell me when to press. Details are in the test doc.
 
-`src/iot_node.py` is a separate minimal example: it toggles an LED and reads a
-button on the Pi's own GPIO from a web page.
+## Known issues / TODO
 
-## Project structure
+- The MQTT dashboard sends its heartbeat from a normal `setInterval`, so if the
+  phone locks or the tab goes to the background it can trip the lockout. Also
+  the heartbeat rides on `GET /telemetry`, which isn't great.
+- `/cmd` in `mqtt_dashboard.py` doesn't check its inputs (`pi_motor_server.py`
+  does).
+- If a second tab is open it keeps sending heartbeats, so "simulate Wi-Fi drop"
+  only works with one tab open.
+- Measure the motor's running and stall current and check it against the S8050.
+- Redraw the schematic in KiCad.
+- Measure how long the motor takes to coast to a stop after PWM goes to 0.
+- Next project step: closed-loop speed control with an encoder motor and a PI
+  loop.
 
-```
-arduno_project1/
-├── firmware/
-│   ├── motor_fsm/motor_fsm.ino        4-state FSM + watchdog (MQTT setup)
-│   └── motor_serial/motor_serial.ino  direct-serial controller
-├── src/
-│   ├── pi_motor_server.py   direct-serial web dashboard
-│   ├── serial_bridge.py     USB serial <-> MQTT bridge
-│   ├── mqtt_dashboard.py    MQTT web dashboard
-│   └── iot_node.py          Pi GPIO LED/button web demo
-├── tools/
-│   ├── serial_monitor.py    raw serial smoke test
-│   └── gpio_button_test.py  Pi LED/button wiring check
-├── tests/
-│   └── stop_time_test.py    watchdog stop-time and lockout test
-├── results/                 stop-time test data (CSV)
-├── docs/
-│   ├── wiring.md            schematic, pin tables and serial protocol
-│   ├── stop_time_test.md    test method and results
-│   └── diagrams/            schematic.py, system.dot and their SVGs
-└── requirements.txt
-```
+## Limitations
+
+This is a comm-loss watchdog, not a safety system. It's a software timer in
+`loop()`, not the AVR's hardware watchdog, so if the Uno's code hangs the
+motor keeps whatever PWM it had. A shorted transistor would also leave the
+motor on, and the button is not an emergency stop.
 
 ## Hardware
 
-- Arduino Uno R3 (or compatible), connected to the Pi by USB
-- Small DC motor, powered from the Arduino 5 V pin
-- S8050 NPN transistor with a 330 Ω base resistor
-- 1N4007 flyback diode and a 10 µF decoupling capacitor
-- 10 kΩ potentiometer and a momentary push button
-- Raspberry Pi 5
+Elegoo Uno R3, Raspberry Pi 5, small DC motor, S8050 NPN transistor with a 330
+ohm base resistor, 1N4007 flyback diode, 10 uF capacitor, 10k pot and a push
+button. The motor runs off the Uno's 5 V pin. Pins, schematic, power notes and
+the serial protocol are in [docs/wiring.md](docs/wiring.md).
 
-![Wiring schematic](docs/diagrams/schematic.svg)
+## Running it
 
-Source: [`docs/diagrams/schematic.py`](docs/diagrams/schematic.py) (schemdraw).
+1. Flash `firmware/motor_fsm` (or `motor_serial`) to the Uno with the Arduino
+   IDE, or on the Pi with arduino-cli:
 
-| Arduino pin | Connects to |
-|-------------|-------------|
-| D2 | Push button to GND (internal pull-up) |
-| A0 | Potentiometer wiper |
-| D9 (PWM) | S8050 base through 330 Ω |
-| USB | Raspberry Pi 5 |
+   ```bash
+   arduino-cli compile --fqbn arduino:avr:uno firmware/motor_fsm
+   arduino-cli upload --fqbn arduino:avr:uno -p /dev/ttyACM0 firmware/motor_fsm
+   ```
 
-| Pi 5 GPIO | Header pin | Connects to (iot_node / gpio_button_test) |
-|-----------|------------|-------------------------------------------|
-| GPIO 22 | Pin 15 | LED + 330 Ω resistor to GND |
-| GPIO 17 | Pin 11 | Push button to GND (internal pull-up) |
+2. On the Pi:
 
-The motor runs from the Uno's 5 V pin, with a flyback diode across its
-terminals. See [`docs/wiring.md`](docs/wiring.md) for the
-schematic and the full serial protocol.
+   ```bash
+   sudo apt install -y python3-flask python3-serial python3-paho-mqtt mosquitto python3-gpiozero python3-lgpio
+   sudo usermod -aG dialout $USER   # serial port access, log out and back in after
+   ```
 
-## Quickstart
+3. MQTT version (`motor_fsm`):
 
-**1. Flash the firmware.** Open `firmware/motor_serial/motor_serial.ino` or
-`firmware/motor_fsm/motor_fsm.ino` in the Arduino IDE, select *Arduino Uno*,
-and upload.
+   ```bash
+   sudo systemctl enable --now mosquitto
+   python3 src/serial_bridge.py &
+   python3 src/mqtt_dashboard.py
+   ```
 
-**2. Install the Pi dependencies.**
+   Direct-serial version (`motor_serial`): `python3 src/pi_motor_server.py`
+   (add `--port COM5` to run it from a Windows PC).
 
-```bash
-sudo apt install -y python3-flask python3-serial python3-paho-mqtt mosquitto
-sudo usermod -aG dialout $USER     # serial port access; log out and back in
-```
+4. Open `http://<pi-hostname>.local:5000` on a phone or laptop on the same
+   network.
 
-**3a. Direct-serial dashboard** (with `motor_serial` firmware):
+The serial port, broker and dashboard port can be changed with the
+`SERIAL_PORT`, `MQTT_BROKER`, `MQTT_PORT`, `DASHBOARD_HOST` and `DASHBOARD_PORT`
+environment variables. There's no login on the dashboards, so only run them on
+your own network.
 
-```bash
-python3 src/pi_motor_server.py                  # defaults to /dev/ttyACM0
-python3 src/pi_motor_server.py --port COM5      # when run from a Windows PC
-```
+`tools/serial_monitor.py` prints whatever the Uno sends and can send it a test
+packet, which is handy for checking the wiring before starting the bridge.
 
-**3b. MQTT dashboard** (with `motor_fsm` firmware):
+## References
 
-```bash
-sudo systemctl enable --now mosquitto
-python3 src/serial_bridge.py &
-python3 src/mqtt_dashboard.py
-```
-
-Then open `http://<pi-hostname>.local:5000` from any device on the same
-network.
-
-## Configuration
-
-Nothing network-specific is hardcoded. Defaults can be overridden with
-environment variables:
-
-| Variable | Default | Used by |
-|----------|---------|---------|
-| `SERIAL_PORT` | `/dev/ttyACM0` | `pi_motor_server.py`, `serial_bridge.py` |
-| `MQTT_BROKER` | `localhost` | `serial_bridge.py`, `mqtt_dashboard.py` |
-| `MQTT_PORT` | `1883` | `serial_bridge.py`, `mqtt_dashboard.py` |
-| `DASHBOARD_HOST` | `0.0.0.0` | all dashboards |
-| `DASHBOARD_PORT` | `5000` | all dashboards |
-
-## Serial protocol
-
-Packets are framed with `<` and `>` and end with a newline.
-
-| Direction | Packet | Meaning |
-|-----------|--------|---------|
-| Pi → Arduino | `<1,180>` | Motor on at PWM 180 (web override) |
-| Pi → Arduino | `<1>` / `<0>` | Motor on at current speed / off |
-| Pi → Arduino | `<H>` | Heartbeat; must arrive at least every 2 s during web override |
-| Pi → Arduino | `<X>` | Server shutting down (motor_serial only) |
-| Arduino → Pi | `<state,speed,pot>` | Telemetry every 200 ms |
-
-## Tools
-
-- `tools/serial_monitor.py` finds the Arduino, prints its raw output, and
-  sends a test packet. Use `--port` and `--command` to override.
-- `tools/gpio_button_test.py`: the LED on GPIO 22 lights while the button on
-  GPIO 17 is held.
-
-## Security note
-
-The dashboards have no authentication and listen on all interfaces by
-default. Run them only on a trusted local network, or set
-`DASHBOARD_HOST=127.0.0.1` and reach them through an SSH tunnel.
+- The button debounce follows the Arduino "Debounce" example
+- S8050 and 1N4007 datasheets
+- Flask, paho-mqtt and pyserial docs

@@ -8,10 +8,10 @@
 //               serial_bridge.py ignores it because it has no < > framing.
 
 enum SystemState {
-  STATE_MANUAL_OFF,     // 0: Motor OFF, ready
-  STATE_MANUAL_ON,      // 1: Motor ON, physical knob control
-  STATE_WEB_OVERRIDE,   // 2: Motor ON, web slider control (Watchdog ARMED)
-  STATE_FAULT_LOCKOUT   // 3: EMERGENCY LOCK! Requires physical button press to clear
+  STATE_MANUAL_OFF,     // 0: motor off
+  STATE_MANUAL_ON,      // 1: motor on, knob sets the speed
+  STATE_WEB_OVERRIDE,   // 2: motor on, web slider sets the speed (watchdog armed)
+  STATE_FAULT_LOCKOUT   // 3: heartbeat timed out, motor off until the button is pressed
 };
 
 SystemState currentState = STATE_MANUAL_OFF;
@@ -37,6 +37,7 @@ int lockedPotBaseline = 0;
 
 bool stopPending = false;   // set when the watchdog trips, cleared once #STOP is reported
 
+// average 8 reads, the reading jumps around while the motor is running
 int readSmoothedPot() {
   long sum = 0;
   for (int i = 0; i < 8; i++) {
@@ -56,7 +57,7 @@ void setup() {
 }
 
 void loop() {
-  // --- 1. INPUT: PHYSICAL BUTTON EDGE DETECTOR ---
+  // button, same debounce idea as the Arduino Debounce example
   bool buttonJustPressed = false;
   bool reading = digitalRead(BUTTON_PIN);
   if (reading != lastReading) {
@@ -70,10 +71,10 @@ void loop() {
   }
   lastReading = reading;
 
-  // --- 2. INPUT: SMOOTHED POTENTIOMETER ---
+  // knob
   int potValue = readSmoothedPot();
 
-  // --- 3. INPUT: SERIAL COMMANDS FROM PI (<state,speed> or <H>) ---
+  // serial from the Pi: <1,speed>, <1>, <0> or <H>
   while (Serial.available() > 0) {
     char c = Serial.read();
     if (c == '<') {
@@ -83,9 +84,9 @@ void loop() {
     else if (c == '>' && isRecording) {
       rxBuffer[rxIndex] = '\0';
       isRecording = false;
-      lastHeartbeatTime = millis(); // Reset 2-second watchdog timer!
+      lastHeartbeatTime = millis();  // any complete packet counts as a heartbeat
 
-      // SAFETY GUARD: Ignore web ON/OFF commands if in STATE_FAULT_LOCKOUT!
+      // web on/off is ignored while locked out, only the button clears it
       if (currentState != STATE_FAULT_LOCKOUT) {
         if (rxBuffer[0] == '1') {
           if (rxBuffer[1] == ',') {
@@ -104,7 +105,7 @@ void loop() {
     }
   }
 
-  // --- 4. BRAIN: 4-STATE FINITE STATE MACHINE ---
+  // state machine
   switch (currentState) {
 
     case STATE_MANUAL_OFF:
@@ -115,6 +116,7 @@ void loop() {
       break;
 
     case STATE_MANUAL_ON:
+      // only follow the knob if it moved more than 12 counts, otherwise the speed flickers
       if (abs(potValue - lockedPotBaseline) > 12) {
         currentSpeed = map(potValue, 0, 1023, 0, 255);
         lockedPotBaseline = potValue;
@@ -129,15 +131,16 @@ void loop() {
       analogWrite(MOTOR_PIN, currentSpeed);
 
       if (millis() - lastHeartbeatTime > 2000) {
-        currentState = STATE_FAULT_LOCKOUT; // 2s Timeout -> Lockout!
+        currentState = STATE_FAULT_LOCKOUT; // no packet for 2 s
         stopPending = true;                 // report the stop time below
       }
       else if (buttonJustPressed) {
-        currentState = STATE_MANUAL_OFF;    // Button press -> Normal Off
+        currentState = STATE_MANUAL_OFF;
       }
+      // turning the knob takes control back, 75 counts so motor noise can't do it
       else if (abs(potValue - lockedPotBaseline) > 75) {
         lockedPotBaseline = potValue;
-        currentState = STATE_MANUAL_ON;     // Knob twist -> Manual On
+        currentState = STATE_MANUAL_ON;
       }
       break;
 
@@ -149,16 +152,16 @@ void loop() {
         stopPending = false;
       }
       if (buttonJustPressed) {
-        currentState = STATE_MANUAL_OFF;    // Physical reset clears the fault!
+        currentState = STATE_MANUAL_OFF;
       }
       break;
   }
 
-  // --- 5. OUTPUT: 200ms TELEMETRY (<0..3,speed,pot>) ---
+  // telemetry every 200 ms: <state,speed,pot>
   if (millis() - lastTelemetryTime >= 200) {
     lastTelemetryTime = millis();
     Serial.print("<");
-    Serial.print((int)currentState); // Sends 0, 1, 2, or 3!
+    Serial.print((int)currentState);
     Serial.print(",");
     Serial.print(currentSpeed);
     Serial.print(",");

@@ -30,9 +30,9 @@ args = parser.parse_args()
 SERIAL_PORT = args.port
 BAUD_RATE = args.baud
 
-# Shared dictionary holding the latest telemetry from the Arduino
+# latest telemetry from the Uno
 telemetry = {"state": 0, "speed": 0, "pot": 0, "connected": False}
-write_lock = threading.Lock()   # serialises writes to the port (one reader + one writer is safe in pyserial)
+write_lock = threading.Lock()   # one writer at a time (reading from another thread is fine in pyserial)
 stop_event = threading.Event()  # set once we start shutting down
 
 print(f"Opening {SERIAL_PORT}...")
@@ -45,7 +45,7 @@ print("Waiting 2.5s for Arduino reboot...")
 time.sleep(2.5)
 ser.reset_input_buffer()
 telemetry["connected"] = True
-print("Arduino Connected!")
+print("Arduino connected")
 
 
 def send(packet: bytes):
@@ -55,7 +55,7 @@ def send(packet: bytes):
         ser.flush()
 
 
-# --- BACKGROUND THREAD: continuously reads <state,speed,pot> from the Arduino ---
+# background thread: reads <state,speed,pot> from the Uno
 def serial_reader_thread():
     while not stop_event.is_set():
         try:
@@ -82,15 +82,15 @@ def serial_reader_thread():
 threading.Thread(target=serial_reader_thread, daemon=True).start()
 
 
-# --- CLEAN SHUTDOWN: runs on Ctrl+C and on normal exit ---
+# runs on Ctrl+C and on normal exit
 def shutdown_motor():
     if stop_event.is_set():
         return                             # already done
     stop_event.set()
     try:
         if ser.is_open:
-            # <X> = "goodbye": Arduino stops the motor immediately and hands control
-            # back to the physical button/knob. (Sent twice in case one byte is lost.)
+            # <X> tells the Uno to stop the motor and give control back to the
+            # button and knob. Sent twice in case a byte gets lost.
             send(b"<X>\n<X>\n")
             time.sleep(0.1)
             ser.close()
@@ -101,14 +101,14 @@ def shutdown_motor():
 
 atexit.register(shutdown_motor)
 
-# --- FLASK WEB SERVER & DASHBOARD UI ---
+# web page
 app = Flask(__name__)
 
 HTML_PAGE = """
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Mechatronics Layer 3 Dashboard</title>
+  <title>Motor control (direct serial)</title>
   <style>
     body { font-family: Arial, sans-serif; background: #121212; color: #fff; text-align: center; padding: 30px; }
     .card { background: #1e1e1e; border-radius: 12px; padding: 25px; max-width: 480px; margin: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
@@ -124,7 +124,7 @@ HTML_PAGE = """
 </head>
 <body>
   <div class="card">
-    <h2>⚡ Layer 3: Motor Control Center</h2>
+    <h2>Motor control (direct serial)</h2>
     <div id="stateBox" class="status off">MOTOR OFF (0)</div>
     <div class="metric">Active PWM Speed (0-255): <strong id="speedVal">0</strong></div>
     <div class="metric">Physical Knob ADC (0-1023): <strong id="potVal">0</strong></div>
@@ -167,10 +167,10 @@ HTML_PAGE = """
       sendCmd(1, val);
     }
 
-    // --- HEARTBEAT: tells the Arduino "this page is still open" every 500 ms ---
-    // When the tab closes these stop, and the Arduino shuts the motor off ~2 s later.
-    // The ticks come from a Web Worker because browsers throttle normal timers
-    // in background tabs (down to once a minute), which would trip the watchdog.
+    // heartbeat every 500 ms while the page is open. when the tab closes it stops
+    // and the Uno turns the motor off about 2 s later.
+    // the timer runs in a Web Worker because browsers slow down normal timers in
+    // background tabs (down to once a minute), which was tripping the watchdog
     function beat() {
       fetch('/heartbeat', { method: 'POST' }).catch(() => {});
     }
@@ -184,7 +184,7 @@ HTML_PAGE = """
       setInterval(beat, 500);   // fallback if Workers are unavailable
     }
 
-    // --- TELEMETRY DISPLAY (read-only, no side effects on the Arduino) ---
+    // telemetry display, only reads
     setInterval(async () => {
       try {
         const res = await fetch('/telemetry');
@@ -252,7 +252,7 @@ def send_command():
 
 if __name__ == "__main__":
     shown_host = socket.gethostname() + ".local" if args.host == "0.0.0.0" else args.host
-    print(f"\n>>> OPEN THIS LINK IN YOUR BROWSER: http://{shown_host}:{args.http_port} <<<\n")
+    print(f"Dashboard: http://{shown_host}:{args.http_port}")
     try:
         app.run(host=args.host, port=args.http_port, debug=False)
     finally:

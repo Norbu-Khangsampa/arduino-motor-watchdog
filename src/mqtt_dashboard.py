@@ -28,10 +28,9 @@ def make_mqtt_client():
     except AttributeError:  # paho-mqtt < 2.0
         return mqtt.Client()
 
-# Shared dictionary holding the latest telemetry received from MQTT
+# latest telemetry from motor/telemetry
 telemetry = {"state": 0, "speed": 0, "pot": 0}
 
-# --- 1. MQTT CALLBACK: Updates dictionary whenever "motor/telemetry" arrives ---
 def on_message(client, userdata, msg):
     line = msg.payload.decode('utf-8', errors='ignore').strip()
     if line.startswith("<") and line.endswith(">"):
@@ -47,7 +46,7 @@ mqtt_client.connect(MQTT_BROKER, MQTT_PORT, 60)
 mqtt_client.subscribe("motor/telemetry")
 mqtt_client.loop_start()
 
-# --- 2. FLASK WEB SERVER & 4-STATE DASHBOARD UI ---
+# web page
 app = Flask(__name__)
 
 HTML_PAGE = """
@@ -177,7 +176,7 @@ def index():
 
 @app.route("/telemetry")
 def get_telemetry():
-    # Only send <H> heartbeat if we are NOT simulating a Wi-Fi drop!
+    # every poll also sends the heartbeat, unless the page is simulating a drop
     if request.args.get("drop", "0") == "0":
         mqtt_client.publish("motor/cmd", "<H>")
     return jsonify(telemetry)
@@ -195,10 +194,10 @@ def send_command():
         packet = f"<{state}>"
 
     mqtt_client.publish("motor/cmd", packet)
-    print(f"[Web -> MQTT] Published to motor/cmd: {packet}")
+    print(f"web -> motor/cmd: {packet}")
     return jsonify({"sent": packet})
 
 if __name__ == "__main__":
     shown_host = socket.gethostname() + ".local" if DASHBOARD_HOST == "0.0.0.0" else DASHBOARD_HOST
-    print(f"\n>>> OPEN 4-STATE MQTT DASHBOARD: http://{shown_host}:{DASHBOARD_PORT} <<<\n")
+    print(f"Dashboard: http://{shown_host}:{DASHBOARD_PORT}")
     app.run(host=DASHBOARD_HOST, port=DASHBOARD_PORT, debug=False)

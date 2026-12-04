@@ -1,4 +1,4 @@
-"""Wiring schematic for the motor testbed (firmware/motor_fsm).
+"""Wiring schematic for the motor testbed (firmware/motor_fsm), drawn with schemdraw.
 
 Edit this file, then regenerate the images:
     pip install schemdraw
@@ -80,35 +80,17 @@ with schemdraw.Drawing(file=SVG, show=False) as d:
           .label(["C1", "10µF"], loc="bottom", ofst=0.25))
     d.add(elm.Ground())
 
-    # Notes and title block (bottom of the sheet)
+    # notes under the drawing
     nx, ny = U1.absanchors['GND'][0] - 2.4, U1.absanchors['GND'][1] - 2.4
     notes = ("NOTES\n"
              "1. +5V = U1 5V pin. U1 is powered over USB by the Pi 5,\n"
              "    which also carries serial (/dev/ttyACM0, 9600 baud).\n"
-             "2. Base current = (5 - 0.7 V) / 330 = 13 mA, under the 20 mA pin limit.\n"
+             "2. Base current = (5 - 0.7 V) / 330 = 13 mA (20 mA recommended per pin).\n"
              "3. D2 uses INPUT_PULLUP: SW1 is active low.\n"
              "4. Known limitation: M1 shares the logic 5V rail. Fine for a small\n"
              "    hobby motor; use a separate supply (common GND) for larger.\n"
              "5. S8050 pinout differs by vendor; check E-B-C before wiring.")
     d.add(elm.Label().at((nx, ny)).label(notes, halign="left", valign="top", fontsize=10.5))
-
-    bx, by = nx + 15.2, ny + 0.2
-    w, h = 9.6, 3.0
-    d.add(elm.Line().at((bx, by)).to((bx + w, by)))
-    d.add(elm.Line().at((bx + w, by)).to((bx + w, by - h)))
-    d.add(elm.Line().at((bx + w, by - h)).to((bx, by - h)))
-    d.add(elm.Line().at((bx, by - h)).to((bx, by)))
-    d.add(elm.Line().at((bx, by - 1.2)).to((bx + w, by - 1.2)))
-    d.add(elm.Line().at((bx, by - 2.1)).to((bx + w, by - 2.1)))
-    d.add(elm.Line().at((bx + 4.8, by - 2.1)).to((bx + 4.8, by - h)))
-    d.add(elm.Label().at((bx + 0.25, by - 0.35)).label(
-        "Motor control testbed: motor driver and inputs", halign="left", valign="top", fontsize=11.5))
-    d.add(elm.Label().at((bx + 0.25, by - 0.8)).label(
-        "github.com/Norbu-Khangsampa/arduno_project1", halign="left", valign="top", fontsize=9.5))
-    d.add(elm.Label().at((bx + 0.25, by - 1.45)).label(
-        "Drawn by: Tenzin Norbu Gurung", halign="left", valign="top", fontsize=10))
-    d.add(elm.Label().at((bx + 0.25, by - 2.35)).label("Rev A   2026-12-03", halign="left", valign="top", fontsize=10))
-    d.add(elm.Label().at((bx + 5.05, by - 2.35)).label("Sheet 1 of 1", halign="left", valign="top", fontsize=10))
 
 print("wrote", SVG)
 try:

@@ -31,10 +31,10 @@ def make_mqtt_client():
         return mqtt.Client()
 
 ser = None
-serial_lock = threading.Lock()  # Prevents MQTT thread and Main loop from colliding on USB!
+serial_lock = threading.Lock()  # the MQTT thread and the main loop both use the port
 
 def connect_arduino():
-    """Safely opens (or re-opens) the USB connection if a motor current spike resets the port."""
+    """Open (or reopen) the serial port, retrying until the Uno shows up."""
     global ser
     while True:
         try:
@@ -45,24 +45,23 @@ def connect_arduino():
                 except Exception:
                     pass
             new_ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=0.2)
-            time.sleep(2.0)  # Wait for Arduino boot
+            time.sleep(2.0)  # the Uno resets when the port opens
             new_ser.reset_input_buffer()
             ser = new_ser
-            print("Arduino USB Connected and Ready!")
+            print("Arduino connected")
             return
         except Exception as e:
-            print(f"Waiting for {SERIAL_PORT} to come back online... ({e})")
+            print(f"{SERIAL_PORT} not available ({e}), retrying")
             time.sleep(1.0)
 
-# Initial connection
 connect_arduino()
 
-# Callback: Runs whenever a command arrives on "motor/cmd"
+# commands from the dashboard arrive on motor/cmd
 def on_message(client, userdata, msg):
     global ser
     command_str = msg.payload.decode('utf-8').strip()
     if command_str != "<H>":
-        print(f"[MQTT -> Arduino] Forwarding command: {command_str}")
+        print(f"cmd -> Arduino: {command_str}")
     
     with serial_lock:
         if ser is not None:
@@ -70,7 +69,7 @@ def on_message(client, userdata, msg):
                 ser.write((command_str + "\n").encode('utf-8'))
                 ser.flush()
             except OSError:
-                # Ignore write error here; the main loop will handle reconnecting
+                # the main loop notices the error and reconnects
                 pass
 
 mqtt_client = make_mqtt_client()
@@ -79,9 +78,9 @@ mqtt_client.connect(MQTT_BROKER, MQTT_PORT, 60)
 mqtt_client.subscribe("motor/cmd")
 mqtt_client.loop_start()
 
-print("Fault-Tolerant Bridge Active! Streaming to 'motor/telemetry'...")
+print("bridge running, publishing to motor/telemetry")
 
-# Main Loop with Auto-Heal on OSError [Errno 5]
+# main loop, reconnects if the port drops
 try:
     while True:
         try:
@@ -94,14 +93,14 @@ try:
                 mqtt_client.publish("motor/telemetry", line)
 
         except (OSError, serial.SerialException) as e:
-            print(f"\n[WARNING] USB glitch detected ({e}). Auto-reconnecting...")
+            print(f"serial error ({e}), reconnecting")
             with serial_lock:
                 connect_arduino()
 
         time.sleep(0.01)
 
 except KeyboardInterrupt:
-    print("\nStopping bridge...")
+    print("\nstopping bridge")
     mqtt_client.loop_stop()
     if ser is not None:
         ser.close()

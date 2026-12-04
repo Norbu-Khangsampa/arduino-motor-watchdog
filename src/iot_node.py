@@ -8,7 +8,7 @@ from flask import Flask, jsonify, render_template_string
 
 app = Flask(__name__)
 
-# --- 1. Low-Level Hardware Setup (Bypassing gpiozero) ---
+# GPIO setup (lgpio)
 LED_PIN = 22
 BUTTON_PIN = 17
 
@@ -42,7 +42,7 @@ led_state = False
 # Configure the Button as an Input with a Pull-Up resistor
 lgpio.gpio_claim_input(handle, BUTTON_PIN, lgpio.SET_PULL_UP)
 
-# --- 2. Embedded Web Dashboard ---
+# web page
 HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html>
@@ -59,7 +59,7 @@ HTML_TEMPLATE = """
     </style>
 </head>
 <body>
-    <h1>Project TelemetryNode</h1>
+    <h1>Pi GPIO test</h1>
     
     <div class="card">
         <h2>Remote Actuation</h2>
@@ -84,9 +84,9 @@ HTML_TEMPLATE = """
                 .then(data => {
                     let stateElement = document.getElementById('sensor-state');
                     if (data.button_pressed) {
-                        stateElement.innerHTML = "<span class='alert'>🚨 BUTTON PRESSED</span>";
+                        stateElement.innerHTML = "<span class='alert'>Button pressed</span>";
                     } else {
-                        stateElement.innerHTML = "<span class='clear'>✅ Clear</span>";
+                        stateElement.innerHTML = "<span class='clear'>Not pressed</span>";
                     }
                 });
         }, 200);
@@ -95,7 +95,7 @@ HTML_TEMPLATE = """
 </html>
 """
 
-# --- 3. Web Routes ---
+# routes
 @app.route('/')
 def index():
     return render_template_string(HTML_TEMPLATE)

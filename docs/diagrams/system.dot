@@ -4,9 +4,7 @@
 //   dot -Tpng -Gdpi=200 docs/diagrams/system.dot -o docs/diagrams/system.png
 
 digraph system {
-  graph [fontname="Helvetica", fontsize=11, nodesep=0.6, ranksep=0.7,
-         labelloc=b, labeljust=r,
-         label="arduno_project1: system overview   |   Rev A   |   2026-12-03   |   Tenzin Norbu Gurung"];
+  graph [fontname="Helvetica", fontsize=11, nodesep=0.6, ranksep=0.7];
   node  [fontname="Helvetica", fontsize=11, shape=box, margin="0.15,0.08"];
   edge  [fontname="Courier", fontsize=10];
 
