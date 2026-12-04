@@ -8,8 +8,12 @@ if the link to the Pi is lost.**
 | | |
 |---|---|
 | **Measured result** | Motor PWM cut **2,002.0 ± 0.2 ms** after the last heartbeat (mean ± SD, 20 trials, timed by the Uno's `millis()`; design value 2,000 ms); lockout held against a web restart in 20/20 trials. [Method and data](docs/stop_time_test.md) |
-| **Demo** | 90-second demo video: coming soon |
+| **Demo** | [Watch the 1:34 demo video](https://norbu-khangsampa.github.io/my_portfolio/#motor-testbed) (button and knob, web control over MQTT, watchdog lockout) |
 | **Main setup** | `firmware/motor_fsm` + `src/serial_bridge.py` + `src/mqtt_dashboard.py` |
+
+[![Bench setup: Uno, breadboard driver, DC motor and Raspberry Pi 5. Click to watch the demo.](docs/media/demo-thumb.jpg)](https://norbu-khangsampa.github.io/my_portfolio/#motor-testbed)
+
+*Click the photo to watch the demo (opens the video on my portfolio page).*
 
 ### System diagram
 
@@ -31,8 +35,7 @@ locks out until the physical button is pressed. Full wiring is in
 
 - Stop-time test: 20 trials, script in `tests/`, data in `results/` ([write-up](docs/stop_time_test.md))
 
-**In progress (not public yet)**
-- 90-second demo video and breadboard photo
+- Demo video and bench photo (above)
 
 **Planned (not built)**
 - Closed-loop speed control with an encoder motor and a PI loop
