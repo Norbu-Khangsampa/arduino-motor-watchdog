@@ -7,7 +7,7 @@ if the link to the Pi is lost.**
 
 | | |
 |---|---|
-| **Measured result** | Stop-time test (20 trials): in progress, no results published yet |
+| **Measured result** | Motor PWM cut **2,002.0 ± 0.2 ms** after the last heartbeat (20 trials, design value 2,000 ms); lockout held against a web restart in 20/20 trials. [Method and data](docs/stop_time_test.md) |
 | **Demo** | 90-second demo video: coming soon |
 | **Main setup** | `firmware/motor_fsm` + `src/serial_bridge.py` + `src/mqtt_dashboard.py` |
 
@@ -44,8 +44,9 @@ locks out until the physical button is pressed. Full wiring is in
 - MQTT gateway: serial bridge and Flask dashboard, including a "simulate Wi-Fi drop" button that pauses the heartbeat to test the watchdog
 - Earlier direct-serial version with a Web Worker heartbeat (`firmware/motor_serial` + `src/pi_motor_server.py`)
 
+- Stop-time test: 20 trials, script in `tests/`, data in `results/` ([write-up](docs/stop_time_test.md))
+
 **In progress (not public yet)**
-- Stop-time test, 20 trials
 - 90-second demo video and breadboard photo
 
 **Planned (not built)**
@@ -84,7 +85,7 @@ arduno_project1/
 ## Hardware
 
 - Arduino Uno R3 (or compatible), connected to the Pi by USB
-- Small DC motor with its own power supply
+- Small DC motor, powered from the Arduino 5 V pin
 - S8050 NPN transistor with a 330 Ω base resistor
 - 1N4007 flyback diode and a 10 µF decoupling capacitor
 - 10 kΩ potentiometer and a momentary push button
@@ -102,8 +103,8 @@ arduno_project1/
 | GPIO 22 | Pin 15 | LED + 330 Ω resistor to GND |
 | GPIO 17 | Pin 11 | Push button to GND (internal pull-up) |
 
-The motor needs its own supply, a flyback diode across its terminals, and a
-ground shared with the Arduino. See [`docs/wiring.md`](docs/wiring.md) for the
+The motor runs from the Uno's 5 V pin, with a flyback diode across its
+terminals. See [`docs/wiring.md`](docs/wiring.md) for the
 schematic and the full serial protocol.
 
 ## Quickstart

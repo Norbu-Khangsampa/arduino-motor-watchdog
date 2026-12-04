@@ -5,7 +5,7 @@
 | Part | Notes |
 |------|-------|
 | Arduino Uno R3 (or Elegoo Uno R3) | Connected to the Pi by USB (`/dev/ttyACM0`) |
-| Small DC motor | Powered from its own supply, not the Arduino 5 V pin |
+| Small DC motor | Powered from the Arduino 5 V pin (see the power note below) |
 | S8050 NPN transistor | Low-side switch for the motor, driven from PWM pin D9 |
 | 330 Ω resistor | Base resistor between D9 and the S8050 base |
 | 1N4007 flyback diode | Across the motor terminals |
@@ -21,11 +21,12 @@
 | D2 | Push button → GND (uses the internal pull-up, so no resistor needed) |
 | A0 | Potentiometer wiper (middle leg); outer legs to 5 V and GND |
 | D9 (PWM) | S8050 base through a 330 Ω resistor |
-| GND | S8050 emitter, motor supply GND, pot GND, button GND |
+| 5 V | Breadboard + rail: motor (+), flyback diode stripe, pot outer leg, capacitor |
+| GND | Breadboard − rail: S8050 emitter, pot outer leg, button, capacitor |
 | USB | Raspberry Pi USB port (power + serial at 9600 baud) |
 
 ```
- Motor supply (+) ──────────┬──────────────┐
+ Arduino 5 V ───────────────┬──────────────┐
                             │              │
                           Motor       Flyback diode
                             │         (stripe to +)
@@ -35,11 +36,15 @@
  D9 ──330Ω── base           │
                       S8050 emitter
                             │
- GND ───────────────────────┴──── Motor supply (−) ── Arduino GND
+ Arduino GND ───────────────┘
 ```
 
-**Common ground is essential:** the motor supply's negative terminal must be
-tied to the Arduino GND, or the transistor will not switch reliably.
+**Power note.** The motor runs from the Uno's 5 V pin, which is fed by the
+Pi's USB port. This keeps the build to one cable, but the motor's start-up and
+stall current share the same 5 V rail as the microcontroller. A large current
+spike can dip that rail and reset the Uno; `serial_bridge.py` reconnects
+automatically when that happens. For a bigger motor, move it to its own supply
+and tie that supply's negative terminal to the Arduino GND.
 
 Keep the motor's stall current inside the S8050's collector-current rating.
 

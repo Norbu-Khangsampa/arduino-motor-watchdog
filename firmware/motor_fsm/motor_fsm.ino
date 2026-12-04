@@ -3,6 +3,9 @@
 //
 // Protocol in : <1,speed> web override, <1> on, <0> off, <H> heartbeat
 // Protocol out: <state,speed,pot> every 200 ms, state = 0..3
+//               #STOP,<ms> once per watchdog trip: ms from the last packet
+//               received to the moment motor PWM is set to 0 (stop-time test).
+//               serial_bridge.py ignores it because it has no < > framing.
 
 enum SystemState {
   STATE_MANUAL_OFF,     // 0: Motor OFF, ready
@@ -31,6 +34,8 @@ bool isRecording = false;
 
 int currentSpeed = 0;
 int lockedPotBaseline = 0;
+
+bool stopPending = false;   // set when the watchdog trips, cleared once #STOP is reported
 
 int readSmoothedPot() {
   long sum = 0;
@@ -125,6 +130,7 @@ void loop() {
 
       if (millis() - lastHeartbeatTime > 2000) {
         currentState = STATE_FAULT_LOCKOUT; // 2s Timeout -> Lockout!
+        stopPending = true;                 // report the stop time below
       }
       else if (buttonJustPressed) {
         currentState = STATE_MANUAL_OFF;    // Button press -> Normal Off
@@ -137,6 +143,11 @@ void loop() {
 
     case STATE_FAULT_LOCKOUT:
       analogWrite(MOTOR_PIN, 0);
+      if (stopPending) {                    // first pass after the trip: PWM is now 0
+        Serial.print("#STOP,");
+        Serial.println(millis() - lastHeartbeatTime);
+        stopPending = false;
+      }
       if (buttonJustPressed) {
         currentState = STATE_MANUAL_OFF;    // Physical reset clears the fault!
       }
