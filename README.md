@@ -71,6 +71,8 @@ with an LED and a button on the Pi's own GPIO pins.
   the heartbeat rides on `GET /telemetry`, which isn't great.
 - `/cmd` in `mqtt_dashboard.py` doesn't check its inputs (`pi_motor_server.py`
   does).
+- `serial_bridge.py` hardcodes 9600 baud; it should read a `BAUD_RATE`
+  environment variable like its other settings.
 - If a second tab is open it keeps sending heartbeats, so "simulate Wi-Fi drop"
   only works with one tab open.
 - Measure the motor's running and stall current and check it against the S8050.
