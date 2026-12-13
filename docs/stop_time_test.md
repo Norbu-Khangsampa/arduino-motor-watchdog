@@ -51,7 +51,7 @@ transistor is off, and then the motor coasts for a bit. That part isn't in
 On the Pi:
 
 ```bash
-cd ~/arduno_project1
+cd ~/arduino-motor-watchdog
 
 # 1. stop serial_bridge.py if it's running (Ctrl+C), only one program can use the port
 

@@ -7,9 +7,10 @@ breadboard or from a phone or laptop through a Raspberry Pi 5. If the Uno stops
 hearing from the Pi for 2 seconds while the web is in control, it turns the
 motor off and stays locked out until someone presses the button.
 
-[![Bench setup: Uno, breadboard, DC motor and Raspberry Pi 5. Click to watch the demo.](docs/media/demo-thumb.jpg)](https://norbu-khangsampa.github.io/my_portfolio/#motor-testbed)
+[![Bench setup: Uno, breadboard, DC motor and Raspberry Pi 5. Click to watch the demo.](docs/media/demo-thumb.jpg)](https://norbu-khangsampa.github.io/projects/motor-testbed.html)
 
-Demo video (1:34): click the photo, it opens on my portfolio page.
+Demo video: click the photo, it opens my portfolio page (a 30 s clip and the
+1:34 version with narration).
 
 Result: in 20 trials the Uno cut the motor PWM 2002 ms after the last packet
 (2003 ms once), against a 2000 ms limit, and ignored a web restart during
@@ -73,6 +74,9 @@ with an LED and a button on the Pi's own GPIO pins.
   does).
 - `serial_bridge.py` hardcodes 9600 baud; it should read a `BAUD_RATE`
   environment variable like its other settings.
+- In `motor_serial`, an empty packet `<>` reuses leftover bytes in the receive
+  buffer, so after `<1,150>` it would set the speed again and arm web mode.
+  Nothing sends `<>`, but the parser should clear the buffer.
 - If a second tab is open it keeps sending heartbeats, so "simulate Wi-Fi drop"
   only works with one tab open.
 - Measure the motor's running and stall current and check it against the S8050.
@@ -133,6 +137,10 @@ your own network.
 
 `tools/serial_monitor.py` prints whatever the Uno sends and can send it a test
 packet, which is handy for checking the wiring before starting the bridge.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
 
 ## References
 
