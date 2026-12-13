@@ -27,9 +27,7 @@
 
 ![Wiring schematic](diagrams/schematic.svg)
 
-I drew the schematic with schemdraw in Python:
-[`diagrams/schematic.py`](diagrams/schematic.py). To regenerate it:
-`pip install schemdraw`, then `python docs/diagrams/schematic.py`.
+*Fig. 1: Wiring schematic.*
 
 Base current is (5 - 0.7) / 330, about 13 mA, which is under the 20 mA
 recommended for an Uno pin (40 mA is the absolute max). The S8050 pinout is different between vendors, so check which
