@@ -56,8 +56,9 @@ void setup() {
   currentSpeed = map(lockedPotBaseline, 0, 1023, 0, 255);
 }
 
-void loop() {
-  // button, same debounce idea as the Arduino Debounce example
+// button, same debounce idea as the Arduino Debounce example.
+// returns true once per press
+bool checkButton() {
   bool buttonJustPressed = false;
   bool reading = digitalRead(BUTTON_PIN);
   if (reading != lastReading) {
@@ -70,11 +71,11 @@ void loop() {
     }
   }
   lastReading = reading;
+  return buttonJustPressed;
+}
 
-  // knob
-  int potValue = readSmoothedPot();
-
-  // serial from the Pi: <1,speed>, <1>, <0> or <H>
+// serial from the Pi: <1,speed>, <1>, <0> or <H>
+void readSerial(int potValue) {
   while (Serial.available() > 0) {
     char c = Serial.read();
     if (c == '<') {
@@ -104,8 +105,10 @@ void loop() {
       rxBuffer[rxIndex++] = c;
     }
   }
+}
 
-  // state machine
+// state machine: sets the motor PWM and moves between the 4 states
+void updateState(bool buttonJustPressed, int potValue) {
   switch (currentState) {
 
     case STATE_MANUAL_OFF:
@@ -156,8 +159,10 @@ void loop() {
       }
       break;
   }
+}
 
-  // telemetry every 200 ms: <state,speed,pot>
+// telemetry every 200 ms: <state,speed,pot>
+void sendTelemetry(int potValue) {
   if (millis() - lastTelemetryTime >= 200) {
     lastTelemetryTime = millis();
     Serial.print("<");
@@ -168,4 +173,12 @@ void loop() {
     Serial.print(potValue);
     Serial.println(">");
   }
+}
+
+void loop() {
+  bool buttonJustPressed = checkButton();
+  int potValue = readSmoothedPot();   // knob
+  readSerial(potValue);
+  updateState(buttonJustPressed, potValue);
+  sendTelemetry(potValue);
 }

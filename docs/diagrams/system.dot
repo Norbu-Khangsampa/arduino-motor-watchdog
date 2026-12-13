@@ -1,4 +1,4 @@
-// System overview for arduno_project1 (motor_fsm setup).
+// System overview for arduino-motor-watchdog (motor_fsm setup).
 // Edit, then regenerate:
 //   dot -Tsvg docs/diagrams/system.dot -o docs/diagrams/system.svg
 //   dot -Tpng -Gdpi=200 docs/diagrams/system.dot -o docs/diagrams/system.png
