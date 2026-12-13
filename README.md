@@ -10,7 +10,8 @@ motor off and stays locked out until someone presses the button.
 [![Bench setup: Uno, breadboard, DC motor and Raspberry Pi 5. Click to watch the demo.](docs/media/demo-thumb.jpg)](https://norbu-khangsampa.github.io/projects/motor-testbed.html)
 
 Demo video: click the photo, it opens my portfolio page (a 30 s clip and the
-1:34 version with narration).
+1:34 version with narration). The full 1080p video is also in
+[`docs/media/demo.mp4`](docs/media/demo.mp4).
 
 Result: in 20 trials the Uno cut the motor PWM 2002 ms after the last packet
 (2003 ms once), against a 2000 ms limit, and ignored a web restart during
