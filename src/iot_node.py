@@ -31,15 +31,14 @@ def open_header_gpiochip():
     return lgpio.gpiochip_open(0)  # older Pi models
 
 
-# Open the hardware connection
 handle = open_header_gpiochip()
 
-# Configure the LED as an Output and set it LOW (off)
+# LED starts off
 lgpio.gpio_claim_output(handle, LED_PIN)
 lgpio.gpio_write(handle, LED_PIN, 0)
 led_state = False
 
-# Configure the Button as an Input with a Pull-Up resistor
+# button to GND, so it needs the internal pull-up
 lgpio.gpio_claim_input(handle, BUTTON_PIN, lgpio.SET_PULL_UP)
 
 # web page
@@ -110,7 +109,6 @@ def get_status():
 def toggle_led():
     global led_state
     led_state = not led_state
-    # Write 1 for ON, 0 for OFF
     lgpio.gpio_write(handle, LED_PIN, 1 if led_state else 0)
     return jsonify({"success": True})
 
@@ -122,5 +120,4 @@ if __name__ == '__main__':
     try:
         app.run(host=host, port=port)
     finally:
-        # Clean up the hardware connection when the server stops
         lgpio.gpiochip_close(handle)

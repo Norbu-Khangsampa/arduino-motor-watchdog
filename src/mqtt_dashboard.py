@@ -83,8 +83,8 @@ HTML_PAGE = """
 </head>
 <body>
   <div class="card">
-    <div class="badge">🔗 4-State FSM + Mosquitto MQTT</div>
-    <h2>📡 Industrial IoT Motor Center</h2>
+    <div class="badge">4-state FSM over MQTT</div>
+    <h2>Motor control (MQTT)</h2>
     
     <div id="stateBox" class="status state-0">IDLE / MANUAL OFF (0)</div>
     
@@ -103,7 +103,7 @@ HTML_PAGE = """
            oninput="handleSliderDrag(this.value)"
            onchange="finishSliderDrag(this.value)">
     <br>
-    <button class="btn-fault" onclick="simulateDrop()">⚡ Simulate 3s Wi-Fi Drop (Test Watchdog Lockout)</button>
+    <button class="btn-fault" onclick="simulateDrop()">Simulate 3 s Wi-Fi drop (tests the lockout)</button>
   </div>
 
   <script>
@@ -153,7 +153,7 @@ HTML_PAGE = """
         box.innerText = "REMOTE WEB OVERRIDE (2)";
         box.className = "status state-2";
       } else if (data.state === 3) {
-        box.innerText = "⚠️ WATCHDOG FAULT LOCKOUT - PRESS BREADBOARD BUTTON TO RESET (3)";
+        box.innerText = "WATCHDOG LOCKOUT - PRESS THE BUTTON ON THE BREADBOARD TO RESET (3)";
         box.className = "status state-3";
       }
       
