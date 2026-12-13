@@ -9,9 +9,9 @@ motor off and stays locked out until someone presses the button.
 
 [![Bench setup: Uno, breadboard, DC motor and Raspberry Pi 5. Click to watch the demo.](docs/media/demo-thumb.jpg)](https://norbu-khangsampa.github.io/projects/motor-testbed.html)
 
-Demo video: click the photo, it opens my portfolio page (a 30 s clip and the
-1:34 version with narration). The full 1080p video is also in
-[`docs/media/demo.mp4`](docs/media/demo.mp4).
+*Fig. 1: Bench setup.* Demo video: click the photo, it opens my portfolio page
+(a 30 s clip and the 1:34 version with narration). The full 1080p video is
+also in [`docs/media/demo.mp4`](docs/media/demo.mp4).
 
 Result: in 20 trials the Uno cut the motor PWM 2002 ms after the last packet
 (2003 ms once), against a 2000 ms limit, and ignored a web restart during
@@ -21,7 +21,7 @@ lockout every time. Method and data: [docs/stop_time_test.md](docs/stop_time_tes
 
 ![System diagram](docs/diagrams/system.svg)
 
-(made with Graphviz, source in [docs/diagrams/system.dot](docs/diagrams/system.dot))
+*Fig. 2: System diagram.*
 
 The dashboard runs in the browser and talks to a Flask app on the Pi. The Flask
 app and the serial bridge pass messages through a Mosquitto MQTT broker, and
