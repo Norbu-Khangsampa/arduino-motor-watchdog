@@ -44,8 +44,8 @@ void setup() {
   currentSpeed = map(lockedPotBaseline, 0, 1023, 0, 255);
 }
 
-void loop() {
-  // button, same debounce idea as the Arduino Debounce example
+// button, same debounce idea as the Arduino Debounce example
+void checkButton() {
   bool reading = digitalRead(BUTTON_PIN);
   if (reading != lastReading) {
     lastChange = millis();
@@ -59,8 +59,10 @@ void loop() {
     }
   }
   lastReading = reading;
+}
 
-  // serial from the Pi, packets look like <1,150>
+// serial from the Pi, packets look like <1,150>
+void readSerial() {
   while (Serial.available() > 0) {
     char c = Serial.read();
 
@@ -104,10 +106,10 @@ void loop() {
       }
     }
   }
+}
 
-  // knob
-  int potValue = readSmoothedPot();
-
+// knob: decides who sets the speed, and follows the knob when it's in charge
+void followKnob(int potValue) {
   if (webOverride) {
     // only a real turn (> 75 counts) takes control back from the web, motor noise is smaller than that
     if (abs(potValue - lockedPotBaseline) > 75) {
@@ -123,15 +125,10 @@ void loop() {
       lockedPotBaseline = potValue;
     }
   }
+}
 
-  // motor output
-  if (motorOn) {
-    analogWrite(MOTOR_PIN, currentSpeed);
-  } else {
-    analogWrite(MOTOR_PIN, 0);
-  }
-
-  // telemetry every 200 ms
+// telemetry every 200 ms
+void sendTelemetry(int potValue) {
   if (millis() - lastTelemetryTime >= TELEMETRY_INTERVAL_MS) {
     lastTelemetryTime = millis();
 
@@ -143,9 +140,30 @@ void loop() {
     Serial.print(potValue);
     Serial.println(">");
   }
-  // watchdog: in web mode, if nothing arrives from the Pi for 2 s, turn the motor off
+}
+
+// watchdog: in web mode, if nothing arrives from the Pi for 2 s, turn the motor off
+void checkWatchdog() {
   if (webOverride && motorOn && (millis() - lastHeartbeatTime > 2000)) {
     motorOn = false;
     webOverride = false;
   }
+}
+
+void loop() {
+  checkButton();
+  readSerial();
+
+  int potValue = readSmoothedPot();
+  followKnob(potValue);
+
+  // motor output
+  if (motorOn) {
+    analogWrite(MOTOR_PIN, currentSpeed);
+  } else {
+    analogWrite(MOTOR_PIN, 0);
+  }
+
+  sendTelemetry(potValue);
+  checkWatchdog();
 }
